@@ -2,6 +2,7 @@ name: Windows
 on:
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,6 +24,8 @@ jobs:
         run: |
           node --check ui/app.js
           if ($LASTEXITCODE) { exit 1 }
+          node --check ui/updates.js
+          if ($LASTEXITCODE) { exit 1 }
           node --test tests/domain.test.cjs
       - name: Check Rust formatting
         run: cargo fmt --all -- --check
@@ -40,12 +43,71 @@ jobs:
             choco install innosetup --yes --no-progress
             $iscc = "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe"
           }
-          & $iscc installer.iss
+          $version = (Get-Content -Raw tauri.conf.json | ConvertFrom-Json).version
+          $manifest = (cargo metadata --no-deps --format-version 1 --locked | ConvertFrom-Json).packages[0]
+          if ($version -cne $manifest.version -or $version -notmatch '^\d+\.\d+\.\d+$') { throw 'Version mismatch' }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$version") { throw 'Incorrect release tag' }
+          & $iscc "/DAppVersion=$version" installer.iss
           if ($LASTEXITCODE) { exit 1 }
           Get-FileHash dist/*.exe | ForEach-Object { "$($_.Hash)  $(Split-Path $_.Path -Leaf)" } | Set-Content dist/SHA256SUMS.txt
+      - name: Test installation and upgrade on Windows
+        run: |
+          $dest = Join-Path $env:RUNNER_TEMP 'MehrAvarTest'
+          $expected = (Get-FileHash dist/MehrAvar.exe).Hash
+          foreach ($pass in 1,2) {
+            $argsList = @('/VERYSILENT','/SP-','/NORESTART','/NORESTARTAPPLICATIONS')
+            if ($pass -eq 1) { $argsList += '/DIR="' + $dest + '"' }
+            $p = Start-Process -FilePath dist/MehrAvar-Setup-x64.exe -ArgumentList $argsList -PassThru -Wait -WindowStyle Hidden
+            if ($p.ExitCode -ne 0) { throw "Setup failed with code $($p.ExitCode)" }
+            if ((Get-FileHash "$dest/MehrAvar.exe").Hash -ne $expected) { throw 'Installed file mismatch' }
+            if ($pass -eq 1) {
+              Set-Content "$dest/MehrAvar.exe" 'previous version'
+              New-Item "$dest/font" -ItemType Directory -Force | Out-Null
+              Set-Content "$dest/font/keep.txt" 'local'
+            }
+          }
+          if ((Get-Content "$dest/font/keep.txt") -ne 'local') { throw 'Local files lost' }
       - uses: actions/upload-artifact@v4
         with:
           name: MehrAvar-Windows-x64
           path: dist/
           if-no-files-found: error
           retention-days: 30
+  publish:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: MehrAvar-Windows-x64
+          path: dist
+      - name: Publish stable Windows release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sed 's/\r$//' SHA256SUMS.txt | sha256sum --check -
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
+            --title "مهرآور $GITHUB_REF_NAME" --generate-notes \
+            --notes 'برای نصب یا ارتقا در ویندوز ۶۴ بیتی، فایل MehrAvar-Setup-x64.exe را دریافت و اجرا کنید. فایل MehrAvar.exe برای اجرای مستقیم است.' \
+            MehrAvar-Setup-x64.exe MehrAvar.exe SHA256SUMS.txt
+  verify:
+    needs: publish
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2
+      - name: Download and verify the public installer through the Rust updater
+        run: |
+          foreach ($attempt in 1..3) {
+            cargo test --release --locked updater::tests::public_release_download -- --ignored --exact
+            if ($LASTEXITCODE -eq 0) { exit 0 }
+            Start-Sleep -Seconds 15
+          }
+          exit 1

@@ -1,7 +1,13 @@
 [Setup]
 AppId=ir.mehravar.warehouse
 AppName=MehrAvar
-AppVersion=1.0.0
+#ifndef AppVersion
+  #define AppVersion "1.1.0"
+#endif
+AppVersion={#AppVersion}
+VersionInfoVersion={#AppVersion}
+CloseApplications=yes
+RestartApplications=no
 DefaultDirName={localappdata}\Programs\MehrAvar
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
@@ -24,3 +30,10 @@ Name: "{autoprograms}\MehrAvar"; Filename: "{app}\MehrAvar.exe"
 
 [Run]
 Filename: "{app}\MehrAvar.exe"; Description: "Launch MehrAvar"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\MehrAvar.exe"; Flags: nowait skipifnotsilent; Check: IsUpdate
+
+[Code]
+function IsUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:UPDATE|0}') = '1';
+end;

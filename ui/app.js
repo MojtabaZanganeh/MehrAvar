@@ -21,6 +21,7 @@ const types = {
   partial: 'بسته‌بندی جزئی',
 };
 const paths = {
+  download: 'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
   home: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
   stock: 'M3 21V8l9-5 9 5v13H3Z M7 21V11h10v10 M7 14h10M7 17h10',
   pack: 'M12 2 2.5 7v10L12 22l9.5-5V7L12 2Zm0 10 9.5-5M12 12 2.5 7M12 12v10M7.5 4.5l9.5 5V14',
@@ -192,7 +193,7 @@ function login() {
 <label>نام کاربری<div class="field">${ic('user')}<input name="username" autocomplete="username" required value="${h(session.username)}" placeholder="نام کاربری خود را وارد کنید"></div></label>
 <label>رمز عبور<div class="field">${ic('lock')}<input name="password" type="password" autocomplete="current-password" required placeholder="رمز عبور خود را وارد کنید">${mini('eye', 'eye', 'نمایش یا پنهان کردن رمز')}</div></label>
 <div id="error" class="errorbox" hidden></div>
-<button class="primary wide">ورود به مهرآور ${ic('back')}</button>${session.quick ? btn('quick', 'ورود سریع با تأیید ویندوز', 'hello', 'wide') : ''}<div class="connection-test">${btn('health', 'بررسی اتصال', 'sync', 'link')}</div></form></div>
+<button class="primary wide">ورود به مهرآور ${ic('back')}</button>${session.quick ? btn('quick', 'ورود سریع با تأیید ویندوز', 'hello', 'wide') : ''}<div class="connection-test">${btn('health', 'بررسی اتصال', 'sync', 'link')}${updates.button()}</div></form></div>
 <div class="art"><img src="basket.svg" alt=""><h2>هر بسته، سهمی از مهربانی</h2><p>مدیریت موجودی و آماده‌سازی بسته‌های معیشتی</p></div></section>`;
 }
 function render() {
@@ -202,13 +203,13 @@ function render() {
   }
   const offline = !session.online;
   if (!state) {
-    app.innerHTML = `<div class="center">${brand}<h2>اطلاعات انبار دریافت نشد</h2><p>برای اولین دریافت، اتصال اینترنت را بررسی کنید.</p>${btn('sync', 'تلاش مجدد', 'sync', 'primary')}${btn('logout', 'خروج از حساب', 'logout')}</div>`;
+    app.innerHTML = `<div class="center">${brand}<h2>اطلاعات انبار دریافت نشد</h2><p>برای اولین دریافت، اتصال اینترنت را بررسی کنید.</p>${btn('sync', 'تلاش مجدد', 'sync', 'primary')}${btn('logout', 'خروج از حساب', 'logout')}${updates.button()}</div>`;
     return;
   }
   app.innerHTML = `<div class="layout"><aside>${brand}<nav>${Object.entries(pages)
     .filter(([k]) => !offline || !['stock', 'pack'].includes(k))
     .map(([k, v]) => btn(k, v, k, page === k ? 'current' : ''))
-    .join('')}</nav>
+    .join('')}</nav>${updates.button()}
   <div class="account"><span class="avatar">${ic('user')}</span><div><strong>${h(session.username)}</strong><small class="conn ${offline ? 'off' : ''}">${offline ? 'آفلاین' : 'متصل'}</small></div>${mini('logout', 'logout', 'خروج از حساب')}</div></aside>
   <main><header><h1>${pages[page]}</h1><div class="row muted">${ic('calendar', 18)}${dt(Date.now()).split(' - ')[0]}</bdi> ${btn('sync', 'به‌روزرسانی', 'sync', 'refresh')}</div></header>
   ${offline ? `<div class="warning">حالت آفلاین · فقط نمایش اطلاعات <span>آخرین دریافت &nbsp; ${dt(session.synced)}</span></div>` : ''}
@@ -431,6 +432,9 @@ document.addEventListener('click', (e) => {
     return;
   }
   switch (key) {
+    case 'updates':
+      updates.open();
+      break;
     case 'health':
       call('health', {}, 'اتصال برقرار است.');
       break;
@@ -576,3 +580,4 @@ window.addEventListener('online', () => {
   if (session.active && !session.online && !running && !modal.open) call('sync', { verify: true });
 });
 init();
+updates.check();

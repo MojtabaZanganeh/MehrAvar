@@ -2,6 +2,7 @@
 mod api;
 mod model;
 mod platform;
+mod updater;
 
 use api::{Api, BAD, EXPIRED, NETWORK, SERVICE};
 use model::Warehouse;
@@ -278,7 +279,15 @@ fn main() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![action, platform::local_font])
+        .manage(updater::Updater::default())
+        .invoke_handler(tauri::generate_handler![
+            action,
+            platform::local_font,
+            updater::update_version,
+            updater::check_update,
+            updater::download_update,
+            updater::install_update
+        ])
         .run(tauri::generate_context!())
         .expect("Unable to start MehrAvar");
 }

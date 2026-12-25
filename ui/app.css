@@ -346,7 +346,7 @@ nav button.current {
   font-weight: 800;
 }
 .account {
-  margin-top: auto;
+  margin-top: 12px;
   padding: 20px 4px 0;
   border-top: 1px solid var(--border);
 }
@@ -926,6 +926,33 @@ dialog label + div.line {
   }
 }
 .connection-test {
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  flex-wrap: wrap;
   margin-top: 12px;
+}
+aside {
+  overflow-y: auto;
+}
+aside .update-link {
+  margin-top: auto;
+  flex-shrink: 0;
+}
+button.update-link.available {
+  background: var(--mist);
+  color: var(--dark);
+  padding-inline: 12px;
+}
+#updates {
+  padding: 24px 26px;
+}
+#updates progress::-webkit-progress-bar {
+  background: var(--mist);
+}
+#updates progress::-webkit-progress-value {
+  background: var(--sage);
+}
+#updates p {
+  margin-top: 16px;
 }
