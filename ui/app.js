@@ -104,7 +104,8 @@ function loading(on, label = 'در حال دریافت اطلاعات…') {
 }
 async function call(op, data = {}, success = '') {
   if (running) return;
-  const reading = ['open', 'sync', 'login', 'quick', 'logout'].includes(op);
+  const reading = ['open', 'sync', 'login', 'quick', 'logout', 'offline', 'health'].includes(op);
+  const draft = ['create', 'sync'].includes(op) && $('#note') ? captureDraft() : null;
   const cover = modal.open;
   if (cover) modal.append(busy);
   loading(true, reading ? 'در حال بررسی اطلاعات…' : 'در حال ذخیرهٔ تغییرات…');
@@ -129,6 +130,7 @@ async function call(op, data = {}, success = '') {
     clearTimeout(expiry);
     if (session.active) expiry = setTimeout(expire, Math.max(1, session.expires - Date.now() + 50));
     render();
+    if (draft && $('#note')) restoreDraft(draft);
     if (result.warning) notice(result.warning, true);
     else if (success)
       notice(op === 'pack' ? (result.complete ? 'بستهٔ کامل ثبت شد.' : 'بستهٔ جزئی ثبت شد.') : success);
@@ -148,6 +150,30 @@ function expire() {
   }
   modal.close();
   call('open');
+}
+function captureDraft() {
+  return {
+    note: $('#note').value,
+    quantities: new Map(
+      all('main .entry').map((el, i) => [
+        items[i].id,
+        {
+          value: el.querySelector('.qty').value,
+          checked: el.querySelector('.pick')?.checked,
+        },
+      ]),
+    ),
+  };
+}
+function restoreDraft(draft) {
+  $('#note').value = draft.note;
+  all('main .entry').forEach((el, i) => {
+    const saved = draft.quantities.get(items[i].id);
+    if (!saved) return;
+    el.querySelector('.qty').value = saved.value;
+    if (el.querySelector('.pick')) el.querySelector('.pick').checked = saved.checked;
+  });
+  update();
 }
 async function init() {
   try {
@@ -539,7 +565,14 @@ modal.addEventListener('cancel', (e) => {
   if (running) e.preventDefault();
 });
 modal.addEventListener('close', () => {
+  if (modal.open) return;
   confirmFn = null;
   modal.replaceChildren();
+});
+window.addEventListener('offline', () => {
+  if (session.active && session.online && !running) call('offline');
+});
+window.addEventListener('online', () => {
+  if (session.active && !session.online && !running && !modal.open) call('sync', { verify: true });
 });
 init();

@@ -24,16 +24,8 @@ jobs:
           node --check ui/app.js
           if ($LASTEXITCODE) { exit 1 }
           node --test tests/domain.test.cjs
-      - name: Prepare Rust formatting suggestions
-        run: |
-          cargo fmt --all
-          git diff --output=rustfmt.patch -- src build.rs
-      - uses: actions/upload-artifact@v4
-        if: hashFiles('rustfmt.patch') != ''
-        with:
-          name: rustfmt
-          path: rustfmt.patch
-          retention-days: 1
+      - name: Check Rust formatting
+        run: cargo fmt --all -- --check
       - name: Check Windows backend
         run: cargo test --release --locked
       - name: Build Windows x64
