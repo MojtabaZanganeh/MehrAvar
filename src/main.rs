@@ -56,6 +56,11 @@ impl App {
         let mut message=None;
         match op {
             "open" => return Ok(s.view()),
+            "health" => {
+                let health=self.api.call("GET","/health","",Value::Null).await?;
+                if health["ok"]!=true {return Err(SERVICE);}
+                return Ok(s.view());
+            }
             "logout" => {
                 if let Err(e)=fs::remove_file(&self.path) {
                     if e.kind()!=std::io::ErrorKind::NotFound {return Err(STORAGE);}
