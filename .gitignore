@@ -1,0 +1,11 @@
+/target/
+/gen/
+/.cargo-local/
+/dist/
+/.checks/
+font/
+*.ttf
+*.otf
+*.woff*
+*.log
+*.tmp

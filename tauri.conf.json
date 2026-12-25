@@ -1,0 +1,13 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "MehrAvar",
+  "version": "1.0.0",
+  "identifier": "ir.mehravar.warehouse",
+  "build": { "frontendDist": "ui" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [{"title":"مهرآور", "width":1250, "height":820, "minWidth":870, "minHeight":620,"center":true}],
+    "security": {"csp": "default-src 'self' customprotocol: asset:; connect-src ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: asset: http://asset.localhost; object-src 'none'; base-uri 'none'; form-action 'none'"}
+  },
+  "bundle": {"active":true,"targets":["nsis"],"icon":["icons/icon.ico"]}
+}
