@@ -55,9 +55,15 @@ jobs:
           $dest = Join-Path $env:RUNNER_TEMP 'MehrAvarTest'
           $expected = (Get-FileHash dist/MehrAvar.exe).Hash
           foreach ($pass in 1,2) {
-            $argsList = @('/VERYSILENT','/SP-','/NORESTART','/NORESTARTAPPLICATIONS')
-            if ($pass -eq 1) { $argsList += '/DIR="' + $dest + '"' }
-            $p = Start-Process -FilePath dist/MehrAvar-Setup-x64.exe -ArgumentList $argsList -PassThru -Wait -WindowStyle Hidden
+            $argsList = @('/SP-','/NORESTART','/NORESTARTAPPLICATIONS')
+            if ($pass -eq 1) {
+              $argsList += '/VERYSILENT'
+              $argsList += '/DIR="' + $dest + '"'
+            } else {
+              $argsList += @('/SILENT','/UPDATE=1')
+            }
+            $p = Start-Process -FilePath dist/MehrAvar-Setup-x64.exe -ArgumentList $argsList -PassThru -WindowStyle Hidden
+            if (!$p.WaitForExit(90000)) { throw 'Setup timed out' }
             if ($p.ExitCode -ne 0) { throw "Setup failed with code $($p.ExitCode)" }
             if ((Get-FileHash "$dest/MehrAvar.exe").Hash -ne $expected) { throw 'Installed file mismatch' }
             if ($pass -eq 1) {
@@ -67,6 +73,14 @@ jobs:
             }
           }
           if ((Get-Content "$dest/font/keep.txt") -ne 'local') { throw 'Local files lost' }
+          $exe = (Resolve-Path "$dest/MehrAvar.exe").Path
+          foreach ($attempt in 1..20) {
+            $app = Get-Process -Name MehrAvar -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }
+            if ($app) { break }
+            Start-Sleep -Milliseconds 500
+          }
+          if (!$app) { throw 'Setup did not reopen the application' }
+          $app | Stop-Process
       - uses: actions/upload-artifact@v4
         with:
           name: MehrAvar-Windows-x64
